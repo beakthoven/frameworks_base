@@ -107,7 +107,10 @@ public final class PixelPropsUtils {
         final String cert_device = res.getString(R.string.cert_device);
         final String cert_fp = res.getString(R.string.cert_fp);
         final String cert_model = res.getString(R.string.cert_model);
-        final String cert_spl = res.getString(R.string.cert_spl);
+        String cert_spl = res.getString(R.string.cert_spl);
+        // no overlay SPL -> follow ROM security patch
+        if (cert_spl.isEmpty())
+            cert_spl = Build.VERSION.SECURITY_PATCH;
         final String cert_manufacturer = res.getString(R.string.cert_manufacturer);
         final int cert_sdk = Integer.parseInt(res.getString(R.string.cert_sdk));
 
