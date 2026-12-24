@@ -169,6 +169,11 @@ class KeyboxAttestation {
         // all zeros when the TEE doesn't know it
         byte[] digest = real != null && !Arrays.equals(real.toByteArray(), new byte[real.size()])
                 ? real.toByteArray() : getSeed(file);
+        try {
+            SystemProperties.set(prop, HexFormat.of().formatHex(digest));
+        } catch (RuntimeException e) {
+            Slog.w(TAG, "Failed to set " + prop, e);
+        }
         return digest;
     }
 

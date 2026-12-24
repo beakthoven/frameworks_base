@@ -1846,6 +1846,15 @@ static void BindMountSyspropOverride(fail_fn_t fail_fn, JNIEnv* env) {
     ReloadBuildJavaConstants(env);
 }
 
+static void ReloadVbmetaPublicKeyDigest(JNIEnv* env) {
+  constexpr const char* kProp = "ro.boot.vbmeta.public_key_digest";
+  if (__system_property_find(kProp) == nullptr) return;
+  jclass build_cls = env->FindClass("android/os/Build");
+  if (build_cls == nullptr) return;
+  ReloadBuildJavaConstant(env, build_cls, "VBMETA_PUBLIC_KEY_DIGEST",
+                          "Ljava/lang/String;", kProp);
+}
+
 static void MountInitOverride(fail_fn_t fail_fn, JNIEnv* env) {
     const char* init_etc_dir = "/system/etc/init";
 
@@ -1982,6 +1991,7 @@ static void SpecializeCommon(JNIEnv* env, uid_t uid, gid_t gid, jintArray gids, 
             MountInitOverride(fail_fn, env);
         }
     }
+    ReloadVbmetaPublicKeyDigest(env);
 
     // If this zygote isn't root, it won't be able to create a process group,
     // since the directory is owned by root.

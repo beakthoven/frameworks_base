@@ -132,7 +132,7 @@ public final class KeyboxService extends SystemService {
     public void onStart() {
         LocalServices.addService(KeyboxService.class, this);
         publishBinderService(KeyboxImitationHooks.SERVICE_NAME, new BinderService());
-        // this can take a while
+        // set the vbmeta props before apps start, this can take a while
         new Thread(() -> {
             mAttestation.getBootKey();
             mAttestation.getBootHash();
