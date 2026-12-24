@@ -351,6 +351,8 @@ java_defaults {
             "hardware/interfaces/graphics/common/aidl",
             "hardware/interfaces/keymaster/aidl",
             "hardware/interfaces/power/aidl",
+            "hardware/interfaces/security/keymint/aidl",
+            "system/hardware/interfaces/keystore2/aidl",
             "system/hardware/interfaces/media/aidl",
         ],
     },

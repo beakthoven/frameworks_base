@@ -271,6 +271,7 @@ import com.android.server.security.AttestationVerificationManagerService;
 import com.android.server.security.FileIntegrityService;
 import com.android.server.security.KeyAttestationApplicationIdProviderService;
 import com.android.server.security.KeyChainSystemService;
+import com.android.server.security.KeyboxService;
 import com.android.server.security.advancedprotection.AdvancedProtectionService;
 import com.android.server.security.authenticationpolicy.AuthenticationPolicyService;
 import com.android.server.security.authenticationpolicy.SecureLockDeviceService;
@@ -1614,6 +1615,10 @@ public final class SystemServer implements Dumpable {
             t.traceBegin("StartKeyAttestationApplicationIdProviderService");
             ServiceManager.addService("sec_key_att_app_id_provider",
                     new KeyAttestationApplicationIdProviderService(context));
+            t.traceEnd();
+
+            t.traceBegin("StartKeyboxService");
+            mSystemServiceManager.startService(KeyboxService.class);
             t.traceEnd();
 
             t.traceBegin("StartKeyChainSystemService");

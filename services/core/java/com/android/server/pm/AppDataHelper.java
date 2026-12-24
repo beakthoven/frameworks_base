@@ -54,6 +54,7 @@ import com.android.server.pm.pkg.AndroidPackage;
 import com.android.server.pm.pkg.PackageStateInternal;
 import com.android.server.pm.pkg.PackageUserStateInternal;
 import com.android.server.pm.pkg.SELinuxUtil;
+import com.android.server.security.KeyboxService;
 
 import dalvik.system.VMRuntime;
 
@@ -721,8 +722,9 @@ public class AppDataHelper {
         }
 
         for (int realUserId : mPm.resolveUserIds(userId)) {
-            AndroidKeyStoreMaintenance.clearNamespace(
-                    Domain.APP, UserHandle.getUid(realUserId, appId));
+            final int uid = UserHandle.getUid(realUserId, appId);
+            AndroidKeyStoreMaintenance.clearNamespace(Domain.APP, uid);
+            KeyboxService.clearUid(uid);
         }
     }
 }
