@@ -1046,8 +1046,10 @@ public class SettingsProvider extends ContentProvider {
             if (setting.getPackageName() != null) {
                 pw.print(" pkg:"); pw.print(setting.getPackageName());
             }
-            pw.print(" value:"); pw.print(toDumpString(setting.getValue()));
-            if (setting.getDefaultValue() != null) {
+            final boolean redact = Settings.Secure.KEYBOX_DATA.equals(name);
+            pw.print(" value:");
+            pw.print(redact ? "<redacted>" : toDumpString(setting.getValue()));
+            if (setting.getDefaultValue() != null && !redact) {
                 pw.print(" default:"); pw.print(setting.getDefaultValue());
                 pw.print(" defaultSystemSet:"); pw.print(setting.isDefaultFromSystem());
             }
@@ -2482,6 +2484,11 @@ public class SettingsProvider extends ContentProvider {
     }
 
     private void enforceSettingReadable(String settingName, int settingsType, int userId) {
+        // has private keys
+        if (settingsType == SETTINGS_TYPE_SECURE && Settings.Secure.KEYBOX_DATA.equals(settingName)
+                && UserHandle.getAppId(Binder.getCallingUid()) != Process.SYSTEM_UID) {
+            throw new SecurityException("Settings key: <" + settingName + "> is not readable");
+        }
         if (UserHandle.getAppId(Binder.getCallingUid()) < Process.FIRST_APPLICATION_UID) {
             return;
         }

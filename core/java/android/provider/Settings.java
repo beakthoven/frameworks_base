@@ -14597,7 +14597,6 @@ public final class Settings {
          * User selectable keybox data.
          * @hide
          */
-        @Readable
         public static final String KEYBOX_DATA = "keybox_data";
 
         /**
