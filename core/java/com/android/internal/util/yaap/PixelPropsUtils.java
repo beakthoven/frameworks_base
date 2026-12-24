@@ -154,12 +154,8 @@ public final class PixelPropsUtils {
             return;
         }
         Logger.d("Package = " + packageName);
-        final boolean isFinsky = PACKAGE_FINSKY.equals(packageName);
-        if (!isFinsky && (!PACKAGE_GMS.equals(packageName) ||
-                !PROCESS_GMS_UNSTABLE.equals(Application.getProcessName()))) {
-            return;
-        }
-        if (isFinsky) {
+        if (!isSpoofTarget(packageName, Application.getProcessName())) return;
+        if (PACKAGE_FINSKY.equals(packageName)) {
             certifiedProps.forEach((key, value) -> {
                 if (!finskyProps.contains(key)) return; // ≣ continue
                 PixelPropsUtils.setPropValue(key, value);
@@ -167,6 +163,11 @@ public final class PixelPropsUtils {
             return;
         }
         certifiedProps.forEach(PixelPropsUtils::setPropValue);
+    }
+
+    private static boolean isSpoofTarget(String packageName, String processName) {
+        return PACKAGE_FINSKY.equals(packageName) || (PACKAGE_GMS.equals(packageName) &&
+                PROCESS_GMS_UNSTABLE.equals(processName));
     }
 
     private static void setPropValue(String key, Object value) {
@@ -257,6 +258,20 @@ public final class PixelPropsUtils {
                 Logger.e("Failed to override " + name, e);
             }
         });
+    }
+
+    public static String getSecurityPatchForProcess(Context context, int uid,
+            String processName) {
+        final PixelPropsUtils ppu = getInstance(context);
+        final String[] packages = context.getPackageManager().getPackagesForUid(uid);
+        if (ppu != null && packages != null) {
+            for (String packageName : packages) {
+                if (isSpoofTarget(packageName, processName)) {
+                    return (String) ppu.certifiedProps.get(VERSION_PREFIX + "SECURITY_PATCH");
+                }
+            }
+        }
+        return Build.VERSION.SECURITY_PATCH;
     }
 
     public static boolean getIsEnabled() {
