@@ -26,6 +26,7 @@ import static android.content.pm.PackageManager.COMPONENT_ENABLED_STATE_DISABLED
 import static android.content.pm.PackageManager.COMPONENT_ENABLED_STATE_DISABLED_UNTIL_USED;
 import static android.content.pm.PackageManager.COMPONENT_ENABLED_STATE_DISABLED_USER;
 import static android.content.pm.PackageManager.COMPONENT_ENABLED_STATE_ENABLED;
+import static android.content.pm.PackageManager.FEATURE_STRONGBOX_KEYSTORE;
 import static android.content.pm.PackageManager.GET_PERMISSIONS;
 import static android.content.pm.PackageManager.MATCH_DIRECT_BOOT_AWARE;
 import static android.content.pm.PackageManager.MATCH_DIRECT_BOOT_UNAWARE;
@@ -255,6 +256,7 @@ import com.android.server.pm.verify.domain.DomainVerificationManagerInternal;
 import com.android.server.pm.verify.domain.DomainVerificationService;
 import com.android.server.pm.verify.domain.proxy.DomainVerificationProxy;
 import com.android.server.sdksandbox.SdkSandboxManagerLocal;
+import com.android.server.security.KeyboxService;
 import com.android.server.storage.DeviceStorageMonitorInternal;
 import com.android.server.utils.SnapshotCache;
 import com.android.server.utils.TimingsTraceAndSlog;
@@ -3058,6 +3060,7 @@ public class PackageManagerService implements PackageSender, TestUtilityService 
 
     public boolean hasSystemFeature(String name, int version) {
         // allow instant applications
+        if (FEATURE_STRONGBOX_KEYSTORE.equals(name) && KeyboxService.hasKeybox()) return false;
         final FeatureInfo feat = mAvailableFeatures.get(name);
         if (feat == null) {
             return false;
@@ -5813,6 +5816,9 @@ public class PackageManagerService implements PackageSender, TestUtilityService 
             ArrayList<FeatureInfo> res;
             res = new ArrayList<>(mAvailableFeatures.size() + 1);
             res.addAll(mAvailableFeatures.values());
+            if (KeyboxService.hasKeybox()) {
+                res.removeIf(feature -> FEATURE_STRONGBOX_KEYSTORE.equals(feature.name));
+            }
             final FeatureInfo fi = new FeatureInfo();
             fi.reqGlEsVersion = SystemProperties.getInt("ro.opengles.version",
                     FeatureInfo.GL_ES_VERSION_UNDEFINED);

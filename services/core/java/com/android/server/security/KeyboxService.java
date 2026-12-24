@@ -8,6 +8,7 @@ package com.android.server.security;
 
 import android.Manifest;
 import android.annotation.Nullable;
+import android.app.ApplicationPackageManager;
 import android.content.Context;
 import android.content.pm.PackageInfo;
 import android.content.pm.PackageManager;
@@ -107,6 +108,8 @@ public final class KeyboxService extends SystemService {
 
     private record Alias(int uid, String name) {}
 
+    private static volatile boolean sHasKeybox;
+
     private final SecureRandom mRandom = new SecureRandom();
     private final KeyboxAttestation mAttestation;
     private final KeyboxStorage mStorage;
@@ -177,11 +180,20 @@ public final class KeyboxService extends SystemService {
                     mStorage.reset(digest);
                 }
                 mKeyboxes = keyboxes;
+                if (sHasKeybox == keyboxes.isEmpty()) {
+                    sHasKeybox = !keyboxes.isEmpty();
+                    // StrongBox comes and goes with it
+                    ApplicationPackageManager.invalidateHasSystemFeatureCache();
+                }
             } catch (Exception e) {
                 // the message can leak the key
                 Slog.e(TAG, "Failed to load keybox: " + e.getClass().getSimpleName());
             }
         }
+    }
+
+    public static boolean hasKeybox() {
+        return sHasKeybox;
     }
 
     /** Called when app data is cleared or the app is uninstalled. */
@@ -431,6 +443,11 @@ public final class KeyboxService extends SystemService {
         if (UserHandle.getAppId(uid) < Process.FIRST_APPLICATION_UID
                 || !isOwnAlias(descriptor) || descriptor.alias.length() > MAX_ALIAS_LENGTH) {
             return null;
+        }
+        if (level == SecurityLevel.STRONGBOX
+                && KeyboxParams.has(params, Tag.ATTESTATION_CHALLENGE) && hasKeybox()) {
+            // apps try the TEE next
+            throw error(ErrorCode.HARDWARE_TYPE_UNAVAILABLE, "No StrongBox");
         }
         if (level != SecurityLevel.TRUSTED_ENVIRONMENT || !isSupported(uid, params)) return null;
         Keybox keybox;

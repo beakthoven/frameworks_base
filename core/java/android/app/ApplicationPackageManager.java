@@ -859,7 +859,8 @@ public class ApplicationPackageManager extends PackageManager {
         if (maybeHasSystemFeature != null) {
             return maybeHasSystemFeature;
         }
-        if (mUseSystemFeaturesCache) {
+        // StrongBox is hidden while a keybox is loaded, so don't use the one from process start
+        if (mUseSystemFeaturesCache && !FEATURE_STRONGBOX_KEYSTORE.equals(name)) {
             maybeHasSystemFeature =
                     SystemFeaturesCache.getInstance().maybeHasFeature(name, version);
             if (maybeHasSystemFeature != null) {
