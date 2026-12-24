@@ -19,6 +19,7 @@ package android.security;
 import android.annotation.NonNull;
 import android.app.compat.CompatChanges;
 import android.hardware.security.keymint.KeyParameter;
+import android.hardware.security.keymint.SecurityLevel;
 import android.os.Binder;
 import android.os.RemoteException;
 import android.os.ServiceSpecificException;
@@ -33,6 +34,8 @@ import android.system.keystore2.KeyMetadata;
 import android.system.keystore2.ResponseCode;
 import android.util.Log;
 
+import com.android.internal.util.yaap.KeyboxImitationHooks;
+
 import java.util.Calendar;
 import java.util.Collection;
 
@@ -45,10 +48,16 @@ import java.util.Collection;
 public class KeyStoreSecurityLevel {
     private static final String TAG = "KeyStoreSecurityLevel";
     private final IKeystoreSecurityLevel mSecurityLevel;
+    private final int mSecurityLevelId;
 
     public KeyStoreSecurityLevel(IKeystoreSecurityLevel securityLevel) {
+        this(securityLevel, SecurityLevel.TRUSTED_ENVIRONMENT);
+    }
+
+    public KeyStoreSecurityLevel(IKeystoreSecurityLevel securityLevel, int securityLevelId) {
         Binder.allowBlocking(securityLevel.asBinder());
         this.mSecurityLevel = securityLevel;
+        this.mSecurityLevelId = securityLevelId;
     }
 
     private <R> R handleExceptions(CheckedRemoteRequest<R> request) throws KeyStoreException {
@@ -97,6 +106,9 @@ public class KeyStoreSecurityLevel {
     public KeyStoreOperation createOperation(@NonNull KeyDescriptor keyDescriptor,
             Collection<KeyParameter> args) throws KeyStoreException {
         StrictMode.noteDiskWrite();
+        KeyStoreOperation imitated = handleExceptions(
+                () -> KeyboxImitationHooks.createOperation(keyDescriptor, args));
+        if (imitated != null) return imitated;
         while (true) {
             try {
                 CreateOperationResponse createOperationResponse =
@@ -166,9 +178,15 @@ public class KeyStoreSecurityLevel {
             throws KeyStoreException {
         StrictMode.noteDiskWrite();
 
-        return retryBusyException(() -> mSecurityLevel.generateKey(
+        KeyMetadata imitated = retryBusyException(() -> KeyboxImitationHooks.generateKey(
+                mSecurityLevelId, descriptor, attestationKey, args));
+        if (imitated != null) return imitated;
+
+        KeyMetadata metadata = retryBusyException(() -> mSecurityLevel.generateKey(
                 descriptor, attestationKey, args.toArray(new KeyParameter[args.size()]),
                 flags, entropy));
+        handleExceptions(() -> KeyboxImitationHooks.deleteReplaced(descriptor));
+        return metadata;
     }
 
     /**
@@ -189,8 +207,10 @@ public class KeyStoreSecurityLevel {
             throws KeyStoreException {
         StrictMode.noteDiskWrite();
 
-        return handleExceptions(() -> mSecurityLevel.importKey(descriptor, attestationKey,
-                args.toArray(new KeyParameter[args.size()]), flags, keyData));
+        KeyMetadata metadata = handleExceptions(() -> mSecurityLevel.importKey(descriptor,
+                attestationKey, args.toArray(new KeyParameter[args.size()]), flags, keyData));
+        handleExceptions(() -> KeyboxImitationHooks.deleteReplaced(descriptor));
+        return metadata;
     }
 
     /**
@@ -219,9 +239,11 @@ public class KeyStoreSecurityLevel {
         keyDescriptor.blob = wrappedKey;
         keyDescriptor.domain = wrappedKeyDescriptor.domain;
 
-        return handleExceptions(() -> mSecurityLevel.importWrappedKey(keyDescriptor,
-                wrappingKeyDescriptor, maskingKey,
+        KeyMetadata metadata = handleExceptions(() -> mSecurityLevel.importWrappedKey(
+                keyDescriptor, wrappingKeyDescriptor, maskingKey,
                 args.toArray(new KeyParameter[args.size()]), authenticatorSpecs));
+        handleExceptions(() -> KeyboxImitationHooks.deleteReplaced(wrappedKeyDescriptor));
+        return metadata;
     }
 
     protected static void interruptedPreservingSleep(long millis) {

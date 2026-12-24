@@ -32,6 +32,8 @@ import android.system.keystore2.KeyEntryResponse;
 import android.system.keystore2.ResponseCode;
 import android.util.Log;
 
+import com.android.internal.util.yaap.KeyboxImitationHooks;
+
 import java.util.Calendar;
 
 /**
@@ -174,7 +176,8 @@ public class KeyStore2 {
     public KeyDescriptor[] list(int domain, long namespace) throws KeyStoreException {
         StrictMode.noteDiskRead();
 
-        return handleRemoteExceptionWithRetry((service) -> service.listEntries(domain, namespace));
+        return handleRemoteExceptionWithRetry((service) -> KeyboxImitationHooks.listEntries(
+                domain, service.listEntries(domain, namespace)));
     }
 
     /**
@@ -185,7 +188,8 @@ public class KeyStore2 {
         StrictMode.noteDiskRead();
 
         return handleRemoteExceptionWithRetry(
-                (service) -> service.listEntriesBatched(domain, namespace, startPastAlias));
+                (service) -> KeyboxImitationHooks.listEntriesBatched(domain, startPastAlias,
+                        service.listEntriesBatched(domain, namespace, startPastAlias)));
     }
 
     /**
@@ -249,7 +253,12 @@ public class KeyStore2 {
         StrictMode.noteDiskWrite();
 
         return handleRemoteExceptionWithRetry(
-                (service) -> service.grant(descriptor, granteeUid, accessVector)
+                (service) -> {
+                    KeyDescriptor grant = KeyboxImitationHooks.grant(
+                            descriptor, granteeUid, accessVector);
+                    return grant != null ? grant
+                            : service.grant(descriptor, granteeUid, accessVector);
+                }
         );
     }
 
@@ -266,7 +275,9 @@ public class KeyStore2 {
         StrictMode.noteDiskWrite();
 
         handleRemoteExceptionWithRetry((service) -> {
-            service.ungrant(descriptor, granteeUid);
+            if (!KeyboxImitationHooks.ungrant(descriptor, granteeUid)) {
+                service.ungrant(descriptor, granteeUid);
+            }
             return 0;
         });
     }
@@ -283,7 +294,10 @@ public class KeyStore2 {
             throws KeyStoreException {
         StrictMode.noteDiskRead();
 
-        return handleRemoteExceptionWithRetry((service) -> service.getKeyEntry(descriptor));
+        return handleRemoteExceptionWithRetry((service) -> {
+            KeyEntryResponse response = KeyboxImitationHooks.getKeyEntry(service, descriptor);
+            return response != null ? response : service.getKeyEntry(descriptor);
+        });
     }
 
     /**
@@ -298,7 +312,7 @@ public class KeyStore2 {
             throws KeyStoreException {
         return handleRemoteExceptionWithRetry((service) ->
             new KeyStoreSecurityLevel(
-                    service.getSecurityLevel(securityLevel)
+                    service.getSecurityLevel(securityLevel), securityLevel
             )
         );
     }
@@ -317,7 +331,9 @@ public class KeyStore2 {
         StrictMode.noteDiskWrite();
 
         handleRemoteExceptionWithRetry((service) -> {
-            service.updateSubcomponent(key, publicCert, publicCertChain);
+            if (!KeyboxImitationHooks.updateCertificates(key, publicCert, publicCertChain)) {
+                service.updateSubcomponent(key, publicCert, publicCertChain);
+            }
             return 0;
         });
     }
@@ -334,7 +350,9 @@ public class KeyStore2 {
         StrictMode.noteDiskWrite();
 
         handleRemoteExceptionWithRetry((service) -> {
-            service.deleteKey(descriptor);
+            if (!KeyboxImitationHooks.deleteKey(descriptor)) {
+                service.deleteKey(descriptor);
+            }
             return 0;
         });
     }
@@ -346,7 +364,8 @@ public class KeyStore2 {
         StrictMode.noteDiskRead();
 
         return handleRemoteExceptionWithRetry((service)
-                -> service.getNumberOfEntries(domain, namespace));
+                -> KeyboxImitationHooks.countEntries(domain,
+                        service.getNumberOfEntries(domain, namespace)));
     }
     protected static void interruptedPreservingSleep(long millis) {
         boolean wasInterrupted = false;
